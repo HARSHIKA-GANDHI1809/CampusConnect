@@ -1,0 +1,140 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Student {
+  id           Int             @id @default(autoincrement())
+  name         String
+  email        String          @unique
+  password     String
+  createdAt    DateTime        @default(now())
+  applications Application[]
+  savedJobs    SavedJob[]
+  profile      StudentProfile?
+}
+
+model Job {
+  id             Int           @id @default(autoincrement())
+  title          String
+  company        String
+  location       String
+  jobType        String
+  description    String
+  stipend        String?
+  requirements   String?
+  createdAt      DateTime      @default(now())
+  applications   Application[]
+  savedBy        SavedJob[]
+  recruiterId    Int?
+  recruiter      Recruiter?    @relation(fields: [recruiterId], references: [id], onDelete: SetNull)
+  companyId      Int?
+  companyProfile Company?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
+}
+
+model Application {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  jobId     Int
+  status    String   @default("Applied")
+  appliedAt DateTime @default(now())
+
+  student         Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  job             Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  profileSnapshot Json?
+
+  @@unique([studentId, jobId])
+}
+
+model SavedJob {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  jobId     Int
+  savedAt   DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  job     Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, jobId])
+}
+
+model Recruiter {
+  id        Int      @id @default(autoincrement())
+  name      String
+  company   String
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+
+  jobs           Job[]
+  companyId      Int?
+  companyProfile Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+}
+
+model Admin {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+}
+
+model StudentProfile {
+  id        Int @id @default(autoincrement())
+  studentId Int @unique
+
+  phone   String?
+  address String?
+
+  collegeName String?
+  course      String?
+  branch      String?
+  currentYear String?
+
+  tenthPercentage   Float?
+  twelfthPercentage Float?
+  cgpa              Float?
+  graduationYear    Int?
+
+  skills               String[] @default([])
+  projects             String?
+  internshipExperience String?
+
+  linkedinUrl String?
+  githubUrl   String?
+  resumeUrl   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model Company {
+  id           Int     @id @default(autoincrement())
+  name         String  @unique
+  about        String?
+  website      String?
+  contactEmail String?
+  contactPhone String?
+  location     String?
+  industry     String?
+  companySize  String?
+  logoUrl      String?
+  bannerUrl    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  recruiters Recruiter[]
+  jobs       Job[]
+}
