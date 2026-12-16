@@ -1,7 +1,6 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-
 import {
   LayoutDashboard,
   BriefcaseBusiness,
@@ -17,12 +16,19 @@ import {
   Clock,
   Building2,
   GraduationCap,
+  Sparkles,
+  ChevronRight,
+  Menu,
+  X,
+  Target,
+  CheckCircle2,
 } from "lucide-react";
 
 import API from "./services/api";
 
 function App() {
   const navigate = useNavigate();
+
   const [applyingJobId, setApplyingJobId] = useState(null);
   const [selectedJob, setSelectedJob] = useState(null);
   const [applicationProfile, setApplicationProfile] = useState(null);
@@ -30,32 +36,28 @@ function App() {
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [applicationMessage, setApplicationMessage] = useState("");
   const [savedJobIds, setSavedJobIds] = useState([]);
-  const [savedMessage, setSavedMessage] = useState(""); 
-  // Student information
+  const [savedMessage, setSavedMessage] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const student = JSON.parse(localStorage.getItem("student") || "{}");
 
-  // Jobs state
   const [jobs, setJobs] = useState([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [jobsError, setJobsError] = useState("");
-
-  // Search state
   const [searchTerm, setSearchTerm] = useState("");
-  
+
   const [applicationStats, setApplicationStats] = useState({
-  totalApplications: 0,
-  shortlistedApplications: 0,
+    totalApplications: 0,
+    shortlistedApplications: 0,
   });
-  // Fetch jobs from backend
+
   useEffect(() => {
     const fetchJobs = async () => {
       try {
         const response = await API.get("/jobs");
-
         setJobs(response.data.jobs || []);
       } catch (error) {
         console.error("Error fetching jobs:", error);
-
         setJobsError("Unable to load jobs. Please try again.");
       } finally {
         setLoadingJobs(false);
@@ -64,140 +66,138 @@ function App() {
 
     fetchJobs();
   }, []);
-  useEffect(() => {
+
   const fetchApplicationStats = async () => {
     try {
       const response = await API.get("/applications/my-applications");
 
       setApplicationStats({
-        totalApplications: response.data.totalApplications,
-        shortlistedApplications: response.data.shortlistedApplications,
+        totalApplications: response.data.totalApplications || 0,
+        shortlistedApplications:
+          response.data.shortlistedApplications || 0,
       });
     } catch (error) {
       console.error("Error fetching application statistics:", error);
     }
   };
 
-  fetchApplicationStats();
-  }, []);
   useEffect(() => {
-  const fetchSavedJobs = async () => {
-    try {
-      const response = await API.get("/saved-jobs");
-
-      const ids = response.data.savedJobs.map(
-        (item) => item.jobId
-      );
-
-      setSavedJobIds(ids);
-    } catch (error) {
-      console.error("Error fetching saved jobs:", error);
-    }
-  };
-
-  fetchSavedJobs();
+    fetchApplicationStats();
   }, []);
-  // Logout
+
+  useEffect(() => {
+    const fetchSavedJobs = async () => {
+      try {
+        const response = await API.get("/saved-jobs");
+        const ids = (response.data.savedJobs || []).map(
+          (item) => item.jobId
+        );
+        setSavedJobIds(ids);
+      } catch (error) {
+        console.error("Error fetching saved jobs:", error);
+      }
+    };
+
+    fetchSavedJobs();
+  }, []);
+
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("student");
-
     navigate("/login");
   };
 
-  // Navigate to profile
   const handleProfile = () => {
     navigate("/profile");
   };
-   const handleApply = async (job) => {
-   try {
-    setLoadingProfile(true);
-    setApplicationMessage("");
 
-    // Fetch student's saved academic profile
-    const response = await API.get("/student/profile");
+  const scrollToJobs = () => {
+    document.getElementById("jobs-section")?.scrollIntoView({
+      behavior: "smooth",
+    });
+    setMobileMenuOpen(false);
+  };
 
-    if (!response.data.profile) {
+  const handleApply = async (job) => {
+    try {
+      setLoadingProfile(true);
+      setApplicationMessage("");
+
+      const response = await API.get("/student/profile");
+
+      if (!response.data.profile) {
+        setApplicationMessage(
+          "Please complete your academic profile before applying."
+        );
+        navigate("/student-profile");
+        return;
+      }
+
+      setApplicationProfile(response.data.profile);
+      setSelectedJob(job);
+      setShowApplicationModal(true);
+    } catch (error) {
       setApplicationMessage(
-        "Please complete your academic profile before applying."
+        error.response?.data?.message ||
+          "Unable to load your profile."
       );
-      navigate("/student-profile");
-      return;
+    } finally {
+      setLoadingProfile(false);
     }
-
-    setApplicationProfile(response.data.profile);
-    setSelectedJob(job);
-    setShowApplicationModal(true);
-
-   } catch (error) {
-    setApplicationMessage(
-      error.response?.data?.message ||
-      "Unable to load your profile."
-    );
-   } finally {
-    setLoadingProfile(false);
-  }
   };
+
   const handleSubmitApplication = async () => {
-  if (!selectedJob) return;
+    if (!selectedJob) return;
 
-  try {
-    setApplyingJobId(selectedJob.id);
-    setApplicationMessage("");
+    try {
+      setApplyingJobId(selectedJob.id);
+      setApplicationMessage("");
 
-    const response = await API.post("/applications", {
-      jobId: selectedJob.id,
-    });
+      const response = await API.post("/applications", {
+        jobId: selectedJob.id,
+      });
 
-    setApplicationMessage(response.data.message);
-    setShowApplicationModal(false);
+      setApplicationMessage(response.data.message);
+      setShowApplicationModal(false);
 
-    // Refresh application statistics
-    const statsResponse = await API.get(
-      "/applications/my-applications"
-    );
-
-    setApplicationStats({
-      totalApplications: statsResponse.data.totalApplications,
-      shortlistedApplications:
-        statsResponse.data.shortlistedApplications,
-    });
-
-  } catch (error) {
-    setApplicationMessage(
-      error.response?.data?.message ||
-      "Unable to submit application."
-    );
-  } finally {
-    setApplyingJobId(null);
-  }
-  };
-const handleSaveJob = async (jobId) => {
-  try {
-    setSavedMessage("");
-
-    if (savedJobIds.includes(jobId)) {
-      await API.delete(`/saved-jobs/${jobId}`);
-
-      setSavedJobIds((prev) =>
-        prev.filter((id) => id !== jobId)
+      await fetchApplicationStats();
+    } catch (error) {
+      setApplicationMessage(
+        error.response?.data?.message ||
+          "Unable to submit application."
       );
-
-      setSavedMessage("Job removed from saved jobs");
-    } else {
-      await API.post("/saved-jobs", { jobId });
-
-      setSavedJobIds((prev) => [...prev, jobId]);
-
-      setSavedMessage("Job saved successfully");
+    } finally {
+      setApplyingJobId(null);
     }
-  } catch (error) {
-    setSavedMessage(
-      error.response?.data?.message || "Unable to update saved job"
-    );
-  }
-};
-  // Filter jobs using search
+  };
+
+  const handleSaveJob = async (jobId) => {
+    try {
+      setSavedMessage("");
+
+      if (savedJobIds.includes(jobId)) {
+        await API.delete(`/saved-jobs/${jobId}`);
+
+        setSavedJobIds((prev) =>
+          prev.filter((id) => id !== jobId)
+        );
+
+        setSavedMessage("Job removed from saved jobs.");
+      } else {
+        await API.post("/saved-jobs", { jobId });
+
+        setSavedJobIds((prev) => [...prev, jobId]);
+
+        setSavedMessage("Job saved successfully.");
+      }
+    } catch (error) {
+      setSavedMessage(
+        error.response?.data?.message ||
+          "Unable to update saved job."
+      );
+    }
+  };
+
   const filteredJobs = jobs.filter((job) => {
     const search = searchTerm.toLowerCase();
 
@@ -208,651 +208,704 @@ const handleSaveJob = async (jobId) => {
     );
   });
 
-  // Dashboard statistics
   const stats = [
-  {
-    title: "Available Jobs",
-    value: jobs.length.toString().padStart(2, "0"),
-    icon: BriefcaseBusiness,
-    color: "bg-blue-100 text-blue-600",
-  },
-  {
-    title: "My Applications",
-    value: applicationStats.totalApplications.toString().padStart(2, "0"),
-    icon: FileText,
-    color: "bg-purple-100 text-purple-600",
-  },
-  {
-    title: "Shortlisted",
-    value: applicationStats.shortlistedApplications.toString().padStart(2, "0"),
-    icon: TrendingUp,
-    color: "bg-green-100 text-green-600",
-  },
-  ]; 
+    {
+      title: "Available Opportunities",
+      value: jobs.length.toString().padStart(2, "0"),
+      subtitle: "Explore new openings",
+      icon: BriefcaseBusiness,
+      color: "bg-blue-50 text-blue-600",
+      accent: "bg-blue-500",
+    },
+    {
+      title: "My Applications",
+      value: applicationStats.totalApplications
+        .toString()
+        .padStart(2, "0"),
+      subtitle: "Track your progress",
+      icon: FileText,
+      color: "bg-violet-50 text-violet-600",
+      accent: "bg-violet-500",
+    },
+    {
+      title: "Shortlisted",
+      value: applicationStats.shortlistedApplications
+        .toString()
+        .padStart(2, "0"),
+      subtitle: "You're making progress",
+      icon: TrendingUp,
+      color: "bg-emerald-50 text-emerald-600",
+      accent: "bg-emerald-500",
+    },
+  ];
 
-  return (
-    <div className="min-h-screen bg-slate-50 flex">
+  const navigationItems = [
+    {
+      label: "Dashboard",
+      icon: LayoutDashboard,
+      active: true,
+      action: () => window.scrollTo({ top: 0, behavior: "smooth" }),
+    },
+    {
+      label: "Browse Jobs",
+      icon: BriefcaseBusiness,
+      action: scrollToJobs,
+    },
+    {
+      label: "My Applications",
+      icon: FileText,
+      action: () => navigate("/my-applications"),
+    },
+    {
+      label: "Saved Jobs",
+      icon: Bookmark,
+      action: () => navigate("/saved-jobs"),
+    },
+    {
+      label: "My Profile",
+      icon: UserRound,
+      action: handleProfile,
+    },
+  ];
 
-      {/* SIDEBAR */}
-      <aside className="hidden md:flex w-64 bg-white border-r border-slate-200 flex-col fixed h-screen">
-
-        {/* Logo */}
-        <div className="px-6 py-7 flex items-center gap-3">
-          <div className="bg-blue-600 text-white p-2 rounded-xl">
-            <GraduationCap size={25} />
-          </div>
-
-          <div>
-            <h1 className="text-xl font-bold text-slate-800">
-              CampusConnect
-            </h1>
-            <p className="text-xs text-slate-400">
-              Student Portal
-            </p>
-          </div>
+  const SidebarContent = () => (
+    <>
+      <div className="flex items-center gap-3 px-6 py-7">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-500 shadow-lg shadow-blue-500/25">
+          <GraduationCap size={25} className="text-white" />
         </div>
 
-        {/* Navigation */}
-        <nav className="px-4 mt-4 flex-1">
-
-          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-3 mb-3">
-            Menu
+        <div>
+          <h1 className="text-lg font-extrabold tracking-tight text-white">
+            CampusConnect
+          </h1>
+          <p className="text-xs text-slate-400">
+            Student Portal
           </p>
+        </div>
+      </div>
 
-          <button
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-blue-50 text-blue-600 font-semibold mb-2"
-          >
-            <LayoutDashboard size={20} />
-            Dashboard
-          </button>
+      <div className="mx-5 mb-6 h-px bg-white/10" />
 
-          <button
-            onClick={() => {
-              document.getElementById("jobs-section")?.scrollIntoView({
-                behavior: "smooth",
-              });
-            }}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-500 hover:bg-slate-50 hover:text-blue-600 transition mb-2"
-          >
-            <BriefcaseBusiness size={20} />
-            Browse Jobs
-          </button>
+      <div className="px-5">
+        <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+          Workspace
+        </p>
 
-          <button
-          onClick={() => navigate("/my-applications")}
-           className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-500 hover:bg-slate-50 hover:text-blue-600 transition mb-2"
-          >
-           <FileText size={20} />
-            My Applications
-          </button>
+        <nav className="space-y-2">
+          {navigationItems.map((item) => {
+            const Icon = item.icon;
 
-         <button
-          onClick={() => navigate("/saved-jobs")}
-          className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-500 hover:bg-slate-50 hover:text-blue-600 transition mb-2"
-         >
-         <Bookmark size={20} />
-           Saved Jobs
-          </button>
+            return (
+              <button
+                key={item.label}
+                onClick={item.action}
+                className={`group flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200 ${
+                  item.active
+                    ? "bg-blue-500 text-white shadow-lg shadow-blue-950/30"
+                    : "text-slate-400 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <Icon size={19} />
+                {item.label}
+                {item.active && (
+                  <ChevronRight size={16} className="ml-auto" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
 
+      <div className="mt-auto p-5">
+        <div className="mb-5 rounded-2xl border border-white/10 bg-white/5 p-4">
+          <div className="mb-2 flex items-center gap-2 text-blue-300">
+            <Sparkles size={16} />
+            <span className="text-xs font-semibold">
+              Career tip
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-slate-400">
+            Keep your profile updated to make a stronger impression on recruiters.
+          </p>
           <button
             onClick={handleProfile}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-500 hover:bg-slate-50 hover:text-blue-600 transition mb-2"
+            className="mt-3 text-xs font-semibold text-blue-300 hover:text-white"
           >
-            <UserRound size={20} />
-            My Profile
-          </button>
-        </nav>
-
-        {/* Logout */}
-        <div className="p-4 border-t border-slate-100">
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-500 hover:bg-red-50 transition"
-          >
-            <LogOut size={20} />
-            Logout
+            Update profile →
           </button>
         </div>
+
+        <button
+          onClick={handleLogout}
+          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-rose-300 transition hover:bg-rose-500/10"
+        >
+          <LogOut size={19} />
+          Sign out
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F5F7FC] text-slate-800">
+
+      {/* DESKTOP SIDEBAR */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[265px] flex-col bg-[#111B35] md:flex">
+        <SidebarContent />
       </aside>
 
+      {/* MOBILE SIDEBAR */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button
+            aria-label="Close menu"
+            onClick={() => setMobileMenuOpen(false)}
+            className="absolute inset-0 bg-slate-950/60"
+          />
+
+          <aside className="relative flex h-full w-[280px] flex-col bg-[#111B35] shadow-2xl">
+            <button
+              onClick={() => setMobileMenuOpen(false)}
+              className="absolute right-4 top-5 text-slate-400 hover:text-white"
+            >
+              <X size={22} />
+            </button>
+            <SidebarContent />
+          </aside>
+        </div>
+      )}
+
       {/* MAIN CONTENT */}
-      <main className="flex-1 md:ml-64">
+      <main className="min-h-screen md:ml-[265px]">
 
-        {/* TOP NAVBAR */}
-        <header className="bg-white border-b border-slate-200 px-5 md:px-8 py-4 flex items-center justify-between">
+        {/* TOP HEADER */}
+        <header className="sticky top-0 z-20 flex h-[76px] items-center justify-between border-b border-slate-200/80 bg-white/90 px-5 backdrop-blur-xl md:px-9">
 
-          <div>
-            <h2 className="text-lg font-semibold text-slate-800">
-              Student Dashboard
-            </h2>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setMobileMenuOpen(true)}
+              className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+            >
+              <Menu size={22} />
+            </button>
 
-            <p className="text-sm text-slate-400">
-              Manage your placement journey
-            </p>
+            <div>
+              <p className="text-xs font-medium text-slate-400">
+                Workspace / Overview
+              </p>
+              <h2 className="text-base font-bold text-[#17233D] md:text-lg">
+                Student Dashboard
+              </h2>
+            </div>
           </div>
 
-          <div className="flex items-center gap-4">
-
-            <button className="relative p-2 text-slate-500 hover:bg-slate-100 rounded-full">
-              <Bell size={21} />
-
-              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+          <div className="flex items-center gap-3 md:gap-5">
+            <button
+              className="relative rounded-xl border border-slate-200 p-2.5 text-slate-500 transition hover:bg-slate-50 hover:text-blue-600"
+              aria-label="Notifications"
+            >
+              <Bell size={19} />
+              <span className="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-rose-500" />
             </button>
+
+            <div className="hidden h-8 w-px bg-slate-200 sm:block" />
 
             <button
               onClick={handleProfile}
-              className="flex items-center gap-3"
+              className="flex items-center gap-3 text-left"
             >
-              <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 text-sm font-bold text-white shadow-md shadow-blue-500/20">
                 {student.name?.charAt(0)?.toUpperCase() || "S"}
               </div>
 
-              <div className="hidden sm:block text-left">
-                <p className="text-sm font-semibold text-slate-800">
+              <div className="hidden sm:block">
+                <p className="text-sm font-bold text-slate-800">
                   {student.name || "Student"}
                 </p>
-
                 <p className="text-xs text-slate-400">
-                  Student
+                  Student Account
                 </p>
               </div>
             </button>
-
           </div>
         </header>
 
-        {/* DASHBOARD BODY */}
-        <div className="p-5 md:p-8">
+        <div className="mx-auto max-w-[1500px] space-y-8 p-5 md:p-9">
 
-          {/* WELCOME BANNER */}
-          <section className="bg-gradient-to-r from-blue-600 to-blue-500 rounded-2xl p-6 md:p-8 text-white mb-8">
+          {/* WELCOME HERO */}
+          <section className="relative isolate overflow-hidden rounded-[28px] bg-[#17294F] px-6 py-8 shadow-xl shadow-blue-950/10 md:px-10 md:py-10">
 
-            <div className="flex flex-col md:flex-row justify-between items-center gap-6">
+            <div className="absolute -right-20 -top-28 -z-10 h-80 w-80 rounded-full bg-blue-500/30 blur-3xl" />
+            <div className="absolute -bottom-32 right-1/4 -z-10 h-64 w-64 rounded-full bg-violet-500/20 blur-3xl" />
 
-              <div>
-                <p className="text-blue-100 text-sm mb-2">
-                  Welcome back!
-                </p>
+            <div className="absolute right-10 top-10 hidden h-48 w-48 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] lg:flex">
+              <div className="flex h-32 w-32 items-center justify-center rounded-full border border-white/10 bg-white/[0.05]">
+                <GraduationCap size={70} className="text-blue-200" />
+              </div>
+            </div>
 
-                <h1 className="text-2xl md:text-3xl font-bold mb-3">
-                  Hello, {student.name?.split(" ")[0] || "Student"}!
-                </h1>
+            <div className="relative max-w-2xl">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-blue-300/20 bg-blue-400/10 px-3 py-1.5 text-xs font-semibold text-blue-200">
+                <Sparkles size={14} />
+                Your career journey starts here
+              </div>
 
-                <p className="text-blue-100 max-w-lg">
-                  Discover new opportunities, apply for internships,
-                  and take the next step in your career journey.
-                </p>
+              <p className="mb-2 text-sm font-medium text-blue-200">
+                Welcome back,
+              </p>
+
+              <h1 className="mb-4 text-3xl font-extrabold tracking-tight text-white md:text-4xl">
+                Hello, {student.name?.split(" ")[0] || "Student"}!
+              </h1>
+
+              <p className="max-w-xl text-sm leading-7 text-slate-300 md:text-base">
+                Discover exciting internships, connect with leading companies,
+                and take the next step toward your dream career.
+              </p>
+
+              <div className="mt-7 flex flex-wrap gap-3">
+                <button
+                  onClick={scrollToJobs}
+                  className="flex items-center gap-2 rounded-xl bg-blue-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-950/30 transition hover:-translate-y-0.5 hover:bg-blue-400"
+                >
+                  Explore opportunities
+                  <ArrowUpRight size={17} />
+                </button>
 
                 <button
-                  onClick={() => {
-                    document.getElementById("jobs-section")?.scrollIntoView({
-                      behavior: "smooth",
-                    });
-                  }}
-                  className="mt-5 bg-white text-blue-600 px-5 py-2.5 rounded-lg font-semibold hover:bg-blue-50 transition flex items-center gap-2"
+                  onClick={handleProfile}
+                  className="rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
                 >
-                  Explore Jobs
-                  <ArrowUpRight size={18} />
+                  View my profile
                 </button>
               </div>
+            </div>
 
-              <div className="hidden md:flex bg-white/15 p-6 rounded-2xl">
-                <GraduationCap size={90} />
+            <div className="relative mt-8 flex items-center gap-5 border-t border-white/10 pt-5 lg:max-w-2xl">
+              <div className="flex -space-x-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#17294F] bg-blue-400 text-xs font-bold text-white">C</div>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#17294F] bg-violet-400 text-xs font-bold text-white">C</div>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#17294F] bg-emerald-400 text-xs font-bold text-white">C</div>
               </div>
-
+              <p className="text-xs text-slate-300">
+                Your next opportunity could be one application away.
+              </p>
             </div>
           </section>
 
           {/* STATISTICS */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+          <section>
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-extrabold text-[#17233D]">
+                  Your overview
+                </h2>
+                <p className="mt-1 text-xs text-slate-400">
+                  A snapshot of your placement journey
+                </p>
+              </div>
+              <div className="hidden items-center gap-2 text-xs font-medium text-slate-400 sm:flex">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                Live statistics
+              </div>
+            </div>
 
-            {stats.map((stat, index) => {
-              const Icon = stat.icon;
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {stats.map((stat) => {
+                const Icon = stat.icon;
 
-              return (
-                <div
-                  key={index}
-                  className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm"
-                >
-                  <div className="flex items-center justify-between">
+                return (
+                  <div
+                    key={stat.title}
+                    className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-200/60"
+                  >
+                    <div className={`absolute left-0 top-0 h-1 w-full ${stat.accent}`} />
 
-                    <div>
-                      <p className="text-sm text-slate-500 mb-2">
-                        {stat.title}
-                      </p>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-slate-500">
+                          {stat.title}
+                        </p>
+                        <h3 className="mt-3 text-4xl font-extrabold tracking-tight text-[#17233D]">
+                          {stat.value}
+                        </h3>
+                        <p className="mt-2 text-xs text-slate-400">
+                          {stat.subtitle}
+                        </p>
+                      </div>
 
-                      <h2 className="text-3xl font-bold text-slate-800">
-                        {stat.value}
-                      </h2>
+                      <div className={`rounded-2xl p-3.5 ${stat.color}`}>
+                        <Icon size={23} />
+                      </div>
                     </div>
-
-                    <div className={`p-3 rounded-xl ${stat.color}`}>
-                      <Icon size={24} />
-                    </div>
-
                   </div>
-                </div>
-              );
-            })}
-
+                );
+              })}
+            </div>
           </section>
 
           {/* JOB SECTION */}
-          <section id="jobs-section">
+          <section id="jobs-section" className="scroll-mt-28">
 
-            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6">
-
+            <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
               <div>
-                <h2 className="text-xl font-bold text-slate-800">
-                  Recommended Jobs
+                <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-blue-600">
+                  <Target size={15} />
+                  Discover opportunities
+                </div>
+
+                <h2 className="text-2xl font-extrabold tracking-tight text-[#17233D]">
+                  Recommended for you
                 </h2>
 
-                <p className="text-sm text-slate-400 mt-1">
-                  Explore the latest opportunities
+                <p className="mt-2 text-sm text-slate-400">
+                  Explore internships and opportunities from top companies.
                 </p>
               </div>
 
-              {/* Search */}
-              <div className="relative w-full sm:w-72">
+              <div className="relative w-full lg:w-[340px]">
                 <Search
                   size={19}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
                 />
 
                 <input
                   type="text"
-                  placeholder="Search jobs or companies..."
+                  placeholder="Search role, company or location..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
                 />
               </div>
+            </div>
 
-            </div>
-            {/* APPLICATION MESSAGE */}
             {applicationMessage && (
-              <div className="mb-5 p-4 rounded-xl bg-blue-50 text-blue-700">
-            {applicationMessage}
-            </div>
-             )} 
-             {savedMessage && (
-              <div className="mb-5 p-4 rounded-xl bg-blue-50 text-blue-700">
-             {savedMessage}
-             </div>
-             )}
-            {/* Loading */}
+              <div className="mb-5 flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-700">
+                <CheckCircle2 size={18} />
+                {applicationMessage}
+              </div>
+            )}
+
+            {savedMessage && (
+              <div className="mb-5 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-700">
+                {savedMessage}
+              </div>
+            )}
+
             {loadingJobs && (
-              <div className="bg-white p-10 rounded-2xl text-center border border-slate-100">
-                <p className="text-slate-500">
-                  Loading jobs...
+              <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
+                <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
+                <p className="text-sm font-medium text-slate-500">
+                  Finding opportunities for you...
                 </p>
               </div>
             )}
 
-            {/* Error */}
             {!loadingJobs && jobsError && (
-              <div className="bg-red-50 border border-red-100 p-5 rounded-xl text-red-600">
+              <div className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-sm text-rose-600">
                 {jobsError}
               </div>
             )}
 
-            {/* Empty jobs */}
             {!loadingJobs && !jobsError && filteredJobs.length === 0 && (
-              <div className="bg-white p-10 rounded-2xl text-center border border-slate-100">
-                <BriefcaseBusiness
-                  size={40}
-                  className="mx-auto text-slate-300 mb-3"
-                />
-
-                <h3 className="font-semibold text-slate-700">
-                  No jobs found
+              <div className="rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                  <BriefcaseBusiness size={30} />
+                </div>
+                <h3 className="font-bold text-slate-800">
+                  No opportunities found
                 </h3>
-
-                <p className="text-sm text-slate-400 mt-2">
+                <p className="mt-2 text-sm text-slate-400">
                   {jobs.length === 0
                     ? "There are currently no jobs available."
-                    : "Try searching with a different keyword."}
+                    : "Try another keyword or company name."}
                 </p>
               </div>
             )}
 
-            {/* Job Cards */}
             {!loadingJobs && !jobsError && filteredJobs.length > 0 && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <>
+                <div className="mb-4 flex items-center justify-between">
+                  <p className="text-xs font-medium text-slate-400">
+                    Showing {filteredJobs.length} opportunities
+                  </p>
+                  <p className="text-xs font-medium text-slate-400">
+                    Latest opportunities
+                  </p>
+                </div>
 
-                {filteredJobs.map((job) => (
-                  <div
-                    key={job.id}
-                    className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition"
-                  >
-
-                    <div className="flex justify-between items-start mb-4">
-
-                      <div className="flex items-center gap-3">
-
-                        <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center">
-                          <Building2 size={24} />
-                        </div>
-
-                        <div>
-                          <h3 className="font-bold text-slate-800">
-                            {job.title}
-                          </h3>
-
-                          <button
-                         onClick={() => {
-                          if (job.companyId) {
-                          navigate(`/companies/${job.companyId}`);
-                          }
-                         }}
-                        disabled={!job.companyId}
-                         className={`text-sm text-left ${
-                         job.companyId
-                        ? "text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                        : "text-slate-500 cursor-default"
-                        }`}
-                        >
-                        {job.company}
-                       </button>
-                        </div>
-
-                      </div>
-
-                     <button
-                      onClick={() => handleSaveJob(job.id)}
-                      className={`transition ${
-                      savedJobIds.includes(job.id)
-                      ? "text-blue-600"
-                      : "text-slate-400 hover:text-blue-600"
-                     }`}
-                    title={
-                      savedJobIds.includes(job.id)
-                     ? "Remove saved job"
-                      : "Save job"
-                    }
+                <div className="grid gap-5 xl:grid-cols-2">
+                  {filteredJobs.map((job) => (
+                    <article
+                      key={job.id}
+                      className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-900/5 md:p-6"
                     >
-                   <Bookmark
-                     size={20}
-                      fill={savedJobIds.includes(job.id) ? "currentColor" : "none"}
-                    />
-                  </button>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-4">
+                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-600">
+                            <Building2 size={27} />
+                          </div>
 
-                    </div>
+                          <div className="min-w-0">
+                            <h3 className="truncate text-base font-extrabold text-[#17233D] transition group-hover:text-blue-600">
+                              {job.title}
+                            </h3>
 
-                    <div className="flex flex-wrap gap-3 text-sm text-slate-500 mb-4">
+                            <button
+                              onClick={() => {
+                                if (job.companyId) {
+                                  navigate(`/companies/${job.companyId}`);
+                                }
+                              }}
+                              disabled={!job.companyId}
+                              className={`mt-1 text-sm font-medium ${
+                                job.companyId
+                                  ? "text-blue-600 hover:underline"
+                                  : "cursor-default text-slate-500"
+                              }`}
+                            >
+                              {job.company}
+                            </button>
+                          </div>
+                        </div>
 
-                      <span className="flex items-center gap-1">
-                        <MapPin size={15} />
-                        {job.location}
-                      </span>
-
-                      <span className="flex items-center gap-1">
-                        <Clock size={15} />
-                        {job.jobType}
-                      </span>
-
-                    </div>
-
-                    <p className="text-sm text-slate-500 leading-relaxed mb-5">
-                      {job.description}
-                    </p>
-
-                    <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 pt-4 border-t border-slate-100">
-
-                      <div>
-                        <p className="text-xs text-slate-400">
-                          Stipend
-                        </p>
-
-                        <p className="font-semibold text-slate-800">
-                          {job.stipend || "Not specified"}
-                        </p>
+                        <button
+                          onClick={() => handleSaveJob(job.id)}
+                          title={
+                            savedJobIds.includes(job.id)
+                              ? "Remove saved job"
+                              : "Save job"
+                          }
+                          className={`rounded-xl border p-2.5 transition ${
+                            savedJobIds.includes(job.id)
+                              ? "border-blue-100 bg-blue-50 text-blue-600"
+                              : "border-slate-100 text-slate-400 hover:border-blue-100 hover:bg-blue-50 hover:text-blue-600"
+                          }`}
+                        >
+                          <Bookmark
+                            size={19}
+                            fill={
+                              savedJobIds.includes(job.id)
+                                ? "currentColor"
+                                : "none"
+                            }
+                          />
+                        </button>
                       </div>
 
-                      <button
-                        onClick={() => handleApply(job)}
-                        disabled={applyingJobId === job.id}
-                       className="bg-blue-600 text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 transition flex items-center justify-center gap-2"
-                      >
-                       {loadingProfile && selectedJob?.id === job.id
-                       ? "Loading Profile..."
-                       : applyingJobId === job.id
-                       ? "Applying..."
-                       : "Apply Now"}
-                        <ArrowUpRight size={16} />
-                       </button>
+                      <div className="mt-5 flex flex-wrap gap-2">
+                        <span className="flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
+                          <Clock size={13} />
+                          {job.jobType}
+                        </span>
 
-                    </div>
+                        <span className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">
+                          <MapPin size={13} />
+                          {job.location}
+                        </span>
+                      </div>
 
-                  </div>
-                ))}
+                      <p className="mt-5 line-clamp-3 text-sm leading-6 text-slate-500">
+                        {job.description || "Explore this opportunity and learn more about the role."}
+                      </p>
 
-              </div>
+                      <div className="mt-6 flex flex-col gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Stipend / Salary
+                          </p>
+                          <p className="mt-1 text-sm font-extrabold text-[#17233D]">
+                            {job.stipend || "Not specified"}
+                          </p>
+                        </div>
+
+                        <button
+                          onClick={() => handleApply(job)}
+                          disabled={
+                            loadingProfile ||
+                            applyingJobId === job.id
+                          }
+                          className="flex items-center justify-center gap-2 rounded-xl bg-[#17294F] px-5 py-3 text-sm font-bold text-white shadow-md shadow-blue-950/10 transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {loadingProfile
+                            ? "Loading profile..."
+                            : applyingJobId === job.id
+                              ? "Applying..."
+                              : "Apply Now"}
+                          <ArrowUpRight size={17} />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
             )}
-
           </section>
 
           {/* FOOTER */}
-          <footer className="mt-10 py-5 border-t border-slate-200 text-center">
-            <p className="text-sm text-slate-400">
-              © 2026 CampusConnect. All rights reserved.
+          <footer className="border-t border-slate-200 py-6 text-center">
+            <p className="text-xs text-slate-400">
+              © 2026 CampusConnect. Built for your next opportunity.
             </p>
           </footer>
-
         </div>
-
       </main>
 
       {/* APPLICATION CONFIRMATION MODAL */}
       {showApplicationModal && selectedJob && applicationProfile && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-xl">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#101828]/65 p-3 backdrop-blur-sm sm:p-5">
+          <div className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
 
-            {/* Modal Header */}
-            <div className="p-6 border-b border-slate-100 flex justify-between items-center">
+            <div className="flex items-center justify-between border-b border-slate-100 bg-white p-5 sm:p-6">
               <div>
-                <h2 className="text-xl font-bold text-slate-800">
-                  Confirm Your Application
+                <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-600">
+                  <CheckCircle2 size={15} />
+                  Application review
+                </div>
+                <h2 className="text-xl font-extrabold text-[#17233D]">
+                  Confirm your application
                 </h2>
-                <p className="text-sm text-slate-500 mt-1">
-                  Review your details before applying.
+                <p className="mt-1 text-xs text-slate-400">
+                  Review your information before submitting.
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={() => setShowApplicationModal(false)}
-                className="text-slate-400 hover:text-red-500 text-2xl"
+                className="rounded-xl p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-500"
               >
-                ×
+                <X size={21} />
               </button>
             </div>
 
-            <div className="p-6 space-y-6">
+            <div className="space-y-6 overflow-y-auto p-5 sm:p-6">
 
-              {/* Job Details */}
-              <div className="bg-blue-50 rounded-xl p-4">
-                <h3 className="font-bold text-blue-800">
+              <div className="rounded-2xl bg-gradient-to-r from-[#17294F] to-blue-700 p-5 text-white">
+                <p className="mb-2 text-xs font-medium text-blue-200">
+                  Applying for
+                </p>
+                <h3 className="text-lg font-extrabold">
                   {selectedJob.title}
                 </h3>
-                <p className="text-sm text-blue-600 mt-1">
+                <p className="mt-2 text-sm text-blue-100">
                   {selectedJob.company} · {selectedJob.location}
                 </p>
               </div>
 
-              {/* Personal Details */}
               <section>
-                <h3 className="font-bold text-slate-800 mb-3">
+                <h3 className="mb-4 text-sm font-extrabold text-[#17233D]">
                   Personal Information
                 </h3>
-
-                <div className="grid sm:grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-slate-400">Phone</p>
-                    <p className="font-medium">{applicationProfile.phone || "Not provided"}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-slate-400">Address</p>
-                    <p className="font-medium">{applicationProfile.address || "Not provided"}</p>
-                  </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {[
+                    ["Phone", applicationProfile.phone],
+                    ["Address", applicationProfile.address],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-xl bg-slate-50 p-4">
+                      <p className="text-xs text-slate-400">{label}</p>
+                      <p className="mt-1 break-words text-sm font-semibold text-slate-700">
+                        {value || "Not provided"}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               </section>
 
-              <hr className="border-slate-100" />
-
-              {/* Academic Details */}
               <section>
-                <h3 className="font-bold text-slate-800 mb-3">
+                <h3 className="mb-4 text-sm font-extrabold text-[#17233D]">
                   Academic Information
                 </h3>
-
-                <div className="grid sm:grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-slate-400">College</p>
-                    <p className="font-medium">{applicationProfile.collegeName || "Not provided"}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-slate-400">Course</p>
-                    <p className="font-medium">{applicationProfile.course || "Not provided"}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-slate-400">Branch</p>
-                    <p className="font-medium">{applicationProfile.branch || "Not provided"}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-slate-400">Current Year</p>
-                    <p className="font-medium">{applicationProfile.currentYear || "Not provided"}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-slate-400">10th Percentage</p>
-                    <p className="font-medium">
-                      {applicationProfile.tenthPercentage ?? "Not provided"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-slate-400">12th Percentage</p>
-                    <p className="font-medium">
-                      {applicationProfile.twelfthPercentage ?? "Not provided"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-slate-400">CGPA</p>
-                    <p className="font-medium">
-                      {applicationProfile.cgpa ?? "Not provided"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-slate-400">Graduation Year</p>
-                    <p className="font-medium">
-                      {applicationProfile.graduationYear ?? "Not provided"}
-                    </p>
-                  </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {[
+                    ["College", applicationProfile.collegeName],
+                    ["Course", applicationProfile.course],
+                    ["Branch", applicationProfile.branch],
+                    ["Current Year", applicationProfile.currentYear],
+                    ["10th Percentage", applicationProfile.tenthPercentage],
+                    ["12th Percentage", applicationProfile.twelfthPercentage],
+                    ["CGPA", applicationProfile.cgpa],
+                    ["Graduation Year", applicationProfile.graduationYear],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-xl bg-slate-50 p-4">
+                      <p className="text-xs text-slate-400">{label}</p>
+                      <p className="mt-1 text-sm font-semibold text-slate-700">
+                        {value ?? "Not provided"}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               </section>
 
-              <hr className="border-slate-100" />
-
-              {/* Professional Details */}
               <section>
-                <h3 className="font-bold text-slate-800 mb-3">
+                <h3 className="mb-4 text-sm font-extrabold text-[#17233D]">
                   Professional Information
                 </h3>
-
-                <div className="space-y-3 text-sm">
-                  <div>
-                    <p className="text-slate-400">Skills</p>
-                    <p className="font-medium">
-                      {Array.isArray(applicationProfile.skills)
-                        ? applicationProfile.skills.join(", ") || "Not provided"
-                        : "Not provided"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-slate-400">Projects</p>
-                    <p className="font-medium whitespace-pre-wrap">
-                      {applicationProfile.projects || "Not provided"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-slate-400">Internship Experience</p>
-                    <p className="font-medium whitespace-pre-wrap">
-                      {applicationProfile.internshipExperience || "Not provided"}
-                    </p>
-                  </div>
+                <div className="space-y-4">
+                  {[
+                    [
+                      "Skills",
+                      Array.isArray(applicationProfile.skills)
+                        ? applicationProfile.skills.join(", ")
+                        : "",
+                    ],
+                    ["Projects", applicationProfile.projects],
+                    [
+                      "Internship Experience",
+                      applicationProfile.internshipExperience,
+                    ],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-xl bg-slate-50 p-4">
+                      <p className="text-xs text-slate-400">{label}</p>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-sm font-semibold text-slate-700">
+                        {value || "Not provided"}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               </section>
 
-              <hr className="border-slate-100" />
-
-              {/* Links */}
               <section>
-                <h3 className="font-bold text-slate-800 mb-3">
+                <h3 className="mb-4 text-sm font-extrabold text-[#17233D]">
                   Professional Links
                 </h3>
 
-                <div className="space-y-2 text-sm">
-                  <p>
-                    LinkedIn:{" "}
-                    {applicationProfile.linkedinUrl ? (
-                      <a
-                        href={applicationProfile.linkedinUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-600 underline break-all"
-                      >
-                        View Profile
-                      </a>
-                    ) : "Not provided"}
-                  </p>
-
-                  <p>
-                    GitHub:{" "}
-                    {applicationProfile.githubUrl ? (
-                      <a
-                        href={applicationProfile.githubUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-600 underline break-all"
-                      >
-                        View Profile
-                      </a>
-                    ) : "Not provided"}
-                  </p>
-
-                  <p>
-                    Resume:{" "}
-                    {applicationProfile.resumeUrl ? (
-                      <a
-                        href={applicationProfile.resumeUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-600 underline"
-                      >
-                        View Resume
-                      </a>
-                    ) : "Not provided"}
-                  </p>
+                <div className="space-y-3 text-sm">
+                  {[
+                    ["LinkedIn", applicationProfile.linkedinUrl],
+                    ["GitHub", applicationProfile.githubUrl],
+                    ["Resume", applicationProfile.resumeUrl],
+                  ].map(([label, value]) => (
+                    <div key={label} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-4">
+                      <span className="font-medium text-slate-600">
+                        {label}
+                      </span>
+                      {value ? (
+                        <a
+                          href={value}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-blue-600 hover:underline"
+                        >
+                          View {label}
+                        </a>
+                      ) : (
+                        <span className="text-slate-400">
+                          Not provided
+                        </span>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </section>
-
             </div>
 
-            {/* Modal Footer */}
-            <div className="p-6 border-t border-slate-100 flex flex-col sm:flex-row justify-end gap-3">
+            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-white p-5 sm:flex-row sm:justify-end sm:p-6">
               <button
                 type="button"
                 onClick={() => setShowApplicationModal(false)}
-                className="px-5 py-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -861,21 +914,20 @@ const handleSaveJob = async (jobId) => {
                 type="button"
                 onClick={handleSubmitApplication}
                 disabled={applyingJobId !== null}
-                className="px-5 py-3 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:opacity-60"
               >
                 {applyingJobId !== null
                   ? "Submitting..."
                   : "Confirm & Apply"}
+                <ArrowUpRight size={17} />
               </button>
             </div>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }
 
-
 export default App;
+
